@@ -1,0 +1,553 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Digital Affection Interface</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/3.9.1/chart.min.js"></script>
+    <style>
+        /* Custom Keyframes for floating hearts */
+        @keyframes floatUp {
+            0% { transform: translateY(0) scale(1) rotate(0deg); opacity: 1; }
+            100% { transform: translateY(-100vh) scale(1.5) rotate(360deg); opacity: 0; }
+        }
+        
+        @keyframes pulse-glow {
+            0%, 100% { box-shadow: 0 0 10px #ff00ff, 0 0 20px #ff00ff; }
+            50% { box-shadow: 0 0 20px #ff00ff, 0 0 40px #ff00ff; }
+        }
+
+        @keyframes text-flicker {
+            0%, 19%, 21%, 23%, 25%, 54%, 56%, 100% {
+                text-shadow: 0 0 5px #ff00ff, 0 0 10px #ff00ff, 0 0 20px #ff00ff, 0 0 40px #ff00ff;
+                opacity: 1;
+            }
+            20%, 24%, 55% {
+                text-shadow: none;
+                opacity: 0.5;
+            }
+        }
+
+        .neon-text {
+            color: #fff;
+            text-shadow: 0 0 5px #ff00ff, 0 0 10px #ff00ff, 0 0 20px #ff00ff, 0 0 40px #ff00ff;
+        }
+
+        .neon-border {
+            box-shadow: 0 0 5px #ff00ff, 0 0 10px #ff00ff; 
+            border: 1px solid #ff00ff;
+        }
+
+        .heart {
+            position: absolute;
+            color: #ff00ff;
+            user-select: none;
+            pointer-events: none;
+            font-size: 1.5rem;
+        }
+        
+        .floating {
+            animation: floatUp linear forwards;
+        }
+
+        /* Chart container constraint classes */
+        .chart-container {
+            position: relative;
+            width: 100%;
+            max-width: 600px; /* Max width for readability */
+            height: 300px;    /* Base height */
+            max-height: 400px;
+            margin-left: auto;
+            margin-right: auto;
+        }
+        
+        @media (min-width: 768px) {
+            .chart-container {
+                height: 350px;
+            }
+        }
+
+        /* Scanline effect */
+        .scanline {
+            width: 100%;
+            height: 100%;
+            z-index: 10;
+            background: linear-gradient(0deg, rgba(0,0,0,0) 50%, rgba(255, 0, 255, 0.02) 50%), linear-gradient(90deg, rgba(255,0,0,0.06), rgba(0,255,0,0.02), rgba(0,0,255,0.06));
+            background-size: 100% 2px, 3px 100%;
+            pointer-events: none;
+        }
+
+        body {
+            background-color: #050505;
+            color: #e0e0e0;
+            font-family: 'Courier New', Courier, monospace;
+            overflow-x: hidden;
+        }
+        
+        /* Button hold progress */
+        #hold-progress {
+            transition: width 0.1s linear;
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col relative">
+
+    <!-- Scanline Overlay -->
+    <div class="fixed inset-0 scanline"></div>
+
+    <!-- Floating Hearts Container -->
+    <div id="heart-container" class="fixed inset-0 pointer-events-none overflow-hidden z-0"></div>
+
+    <!-- Main Content Area -->
+    <main class="flex-grow flex flex-col items-center justify-center p-6 relative z-20">
+        
+        <!-- Phase 1: The Initial Message -->
+        <div id="intro-section" class="text-center w-full max-w-3xl min-h-[200px] flex flex-col items-center justify-center mb-12">
+            <h1 class="text-3xl md:text-5xl font-bold mb-6 neon-text tracking-widest uppercase">System Message</h1>
+            <div id="typing-container" class="text-xl md:text-2xl text-pink-200 min-h-[80px] leading-relaxed">
+                <!-- Text injected via JS -->
+            </div>
+        </div>
+
+        <!-- Phase 2: The Interaction Button -->
+        <div id="interaction-section" class="w-full max-w-md opacity-0 transition-opacity duration-1000">
+            <div class="relative w-full h-24 bg-gray-900 border-2 border-pink-500 rounded-lg overflow-hidden cursor-pointer select-none group"
+                 id="hug-btn">
+                
+                <!-- Progress Bar Background -->
+                <div id="hold-progress" class="absolute top-0 left-0 h-full bg-pink-600 opacity-50 w-0"></div>
+                
+                <!-- Button Text -->
+                <div class="absolute inset-0 flex items-center justify-center">
+                    <span id="btn-text" class="text-pink-100 font-bold text-lg md:text-xl tracking-wider group-hover:text-white transition-colors">
+                        HOLD FOR 5 SECONDS TO RECEIVE HUG
+                    </span>
+                </div>
+            </div>
+            <p class="text-center mt-4 text-gray-500 text-sm">Do not release until completion.</p>
+        </div>
+
+        <!-- Phase 3: Post-Hug Analysis (Hidden initially) -->
+        <div id="analysis-section" class="w-full max-w-6xl mt-12 hidden opacity-0 transition-opacity duration-1000">
+            
+            <div class="text-center mb-12">
+                <h2 class="text-3xl font-bold neon-text mb-2">HUG DELIVERED SUCCESSFULLY ❤️</h2>
+                <p class="text-pink-200">Generating emotional resonance report...</p>
+            </div>
+
+            <!-- Introductory Paragraph for Analysis -->
+            <div class="bg-gray-900 bg-opacity-80 border border-pink-500/30 p-6 rounded-lg mb-8 max-w-4xl mx-auto shadow-[0_0_15px_rgba(255,0,255,0.1)]">
+                <h3 class="text-xl font-bold text-pink-400 mb-2">Analysis Protocol</h3>
+                <p class="text-gray-300">
+                    The following data visualizes the physiological and emotional impact of the digital affection transfer. 
+                    Real-time metrics indicate a significant reduction in stress markers and a corresponding spike in serotonin levels.
+                    Explore the charts below to understand the efficacy of the interaction.
+                </p>
+            </div>
+
+            <!-- Dashboard Grid -->
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-8 mb-12">
+                
+                <!-- Chart 1: Stress vs Comfort -->
+                <div class="bg-black border border-pink-800 rounded-xl p-4 shadow-lg flex flex-col items-center">
+                    <h3 class="text-pink-400 font-bold mb-4 uppercase tracking-widest text-sm">Emotional State Trajectory</h3>
+                    <div class="chart-container">
+                        <canvas id="stressChart"></canvas>
+                    </div>
+                    <p class="text-xs text-gray-500 mt-2 text-center">Comparing stress reduction against rising comfort levels over the interaction period.</p>
+                </div>
+
+                <!-- Chart 2: Chemical Composition -->
+                <div class="bg-black border border-pink-800 rounded-xl p-4 shadow-lg flex flex-col items-center">
+                    <h3 class="text-pink-400 font-bold mb-4 uppercase tracking-widest text-sm">Neurotransmitter Boost</h3>
+                    <div class="chart-container">
+                        <canvas id="chemicalChart"></canvas>
+                    </div>
+                    <p class="text-xs text-gray-500 mt-2 text-center">Estimated increase in positive neurochemicals post-hug.</p>
+                </div>
+
+            </div>
+
+            <!-- Interactive List: Reasons -->
+            <div class="w-full max-w-2xl mx-auto">
+                <h3 class="text-center text-pink-300 mb-6 text-xl">Calculated Reasons You Are Appreciated</h3>
+                <div id="reasons-list" class="space-y-3">
+                    <!-- JS Generated Items -->
+                </div>
+            </div>
+
+            <!-- Reset Button -->
+            <div class="mt-16 text-center">
+                <button id="reset-btn" class="px-8 py-3 bg-transparent border border-pink-500 text-pink-500 rounded hover:bg-pink-500 hover:text-white transition-all duration-300">
+                    REQUEST ANOTHER HUG
+                </button>
+            </div>
+        </div>
+
+    </main>
+
+    <footer class="p-4 text-center text-gray-700 text-xs relative z-20">
+        DIGITAL AFFECTION SYSTEM v1.0.4 // END OF LINE
+    </footer>
+
+    <!-- Chosen Palette: Cyberpunk Noir (Black #050505, Neon Pink #ff00ff, Dark Gray #1a1a1a) -->
+    <!-- Application Structure Plan: Linear interactive flow. 1) Hero: Typing intro to set mood. 2) Action: Hold button to build anticipation/investment. 3) Reward: Visual explosion & Data Dashboard. The dashboard uses charts to 'quantify' the unquantifiable feeling of a hug, mixing technical aesthetic with emotional warmth. -->
+    <!-- Visualization & Content Choices: 
+         1. Line Chart: Shows Stress dropping and Comfort rising. Goal: Visualize relief. Interaction: Hover for values. Method: Chart.js.
+         2. Bar Chart: Chemical levels (Oxytocin, Serotonin). Goal: playfully "prove" happiness. Method: Chart.js.
+         3. Floating Hearts: Canvas/DOM animation. Goal: Immediate visual reward. 
+         CONFIRMATION: NO SVG graphics used. NO Mermaid JS used. -->
+
+    <script>
+        // --- State Management ---
+        const state = {
+            typingComplete: false,
+            isHolding: false,
+            holdStartTime: 0,
+            holdDuration: 5000, // 5 seconds
+            progress: 0,
+            hugDelivered: false,
+            animationId: null
+        };
+
+        // --- DOM Elements ---
+        const typingContainer = document.getElementById('typing-container');
+        const interactionSection = document.getElementById('interaction-section');
+        const analysisSection = document.getElementById('analysis-section');
+        const hugBtn = document.getElementById('hug-btn');
+        const holdProgress = document.getElementById('hold-progress');
+        const btnText = document.getElementById('btn-text');
+        const heartContainer = document.getElementById('heart-container');
+        const resetBtn = document.getElementById('reset-btn');
+
+        // --- Text Content ---
+        const messageText = "Sometimes words aren't enough... sometimes the system is overloaded... and sometimes, you just need a hug.";
+
+        // --- Core Logic: Typing Effect ---
+        function typeWriter(text, i, fnCallback) {
+            if (i < text.length) {
+                typingContainer.innerHTML = text.substring(0, i+1) + '<span class="animate-pulse">|</span>';
+                
+                // Random typing variance for realism
+                let delay = Math.random() * 50 + 30; 
+                setTimeout(function() {
+                    typeWriter(text, i + 1, fnCallback)
+                }, delay);
+            } else {
+                typingContainer.innerHTML = text; // Remove cursor
+                if (fnCallback) setTimeout(fnCallback, 700);
+            }
+        }
+
+        // --- Core Logic: Heart Animation ---
+        function createHeart(x, y, burst = false) {
+            const heart = document.createElement('div');
+            heart.classList.add('heart');
+            heart.innerHTML = '❤️';
+            
+            // Randomize position if burst, else bottom
+            const startX = burst ? x : Math.random() * window.innerWidth;
+            const startY = burst ? y : window.innerHeight + 50;
+            
+            heart.style.left = startX + 'px';
+            heart.style.top = startY + 'px';
+            
+            // Randomize size and duration
+            const duration = Math.random() * 3 + 3; // 3-6s
+            heart.style.animation = `floatUp ${duration}s linear forwards`;
+            
+            // Randomize size
+            const size = Math.random() * 1.5 + 0.5;
+            heart.style.transform = `scale(${size})`;
+
+            heartContainer.appendChild(heart);
+
+            // Cleanup
+            setTimeout(() => {
+                heart.remove();
+            }, duration * 1000);
+        }
+
+        function startAmbientHearts() {
+            setInterval(() => {
+                if(state.hugDelivered) createHeart(0,0, false);
+            }, 800);
+        }
+
+        function explodeHearts() {
+            // Burst from center
+            const centerX = window.innerWidth / 2;
+            const centerY = window.innerHeight / 2;
+            
+            for(let i=0; i<50; i++) {
+                setTimeout(() => {
+                    const heart = document.createElement('div');
+                    heart.classList.add('heart');
+                    heart.innerHTML = '❤️';
+                    heart.style.left = centerX + 'px';
+                    heart.style.top = centerY + 'px';
+                    
+                    // Random spread
+                    const angle = Math.random() * Math.PI * 2;
+                    const velocity = Math.random() * 200 + 50;
+                    const tx = Math.cos(angle) * velocity;
+                    const ty = Math.sin(angle) * velocity - 200; // biased up
+                    
+                    heart.animate([
+                        { transform: 'translate(0,0) scale(0.5)', opacity: 1 },
+                        { transform: `translate(${tx}px, ${ty}px) scale(1.5)`, opacity: 0 }
+                    ], {
+                        duration: 1500 + Math.random() * 1000,
+                        easing: 'cubic-bezier(0, .9, .57, 1)',
+                        fill: 'forwards'
+                    });
+                    
+                    heartContainer.appendChild(heart);
+                    setTimeout(() => heart.remove(), 2500);
+                }, i * 50);
+            }
+        }
+
+        // --- Core Logic: Button Interaction ---
+        function updateProgress() {
+            if (!state.isHolding) return;
+
+            const elapsed = Date.now() - state.holdStartTime;
+            const percentage = Math.min((elapsed / state.holdDuration) * 100, 100);
+            
+            holdProgress.style.width = `${percentage}%`;
+
+            if (percentage >= 100) {
+                completeHug();
+            } else {
+                state.animationId = requestAnimationFrame(updateProgress);
+            }
+        }
+
+        function startHold(e) {
+            e.preventDefault(); // Prevent text selection/mobile issues
+            if (state.hugDelivered) return;
+
+            state.isHolding = true;
+            state.holdStartTime = Date.now();
+            hugBtn.classList.add('neon-border'); // Add glow
+            btnText.innerText = "INITIATING TRANSFER...";
+            state.animationId = requestAnimationFrame(updateProgress);
+            
+            // Create mini hearts while holding
+            state.holdHeartInterval = setInterval(() => {
+                const rect = hugBtn.getBoundingClientRect();
+                const x = rect.left + Math.random() * rect.width;
+                const y = rect.top + Math.random() * rect.height;
+                
+                const heart = document.createElement('div');
+                heart.innerHTML = '❤️';
+                heart.style.position = 'absolute';
+                heart.style.left = x + 'px';
+                heart.style.top = y + 'px';
+                heart.style.fontSize = '12px';
+                heart.style.pointerEvents = 'none';
+                heart.style.opacity = '1';
+                heart.style.color = '#ff00ff';
+                heart.animate([
+                    { transform: 'translateY(0) scale(1)', opacity: 1 },
+                    { transform: 'translateY(-50px) scale(0)', opacity: 0 }
+                ], { duration: 800 });
+                document.body.appendChild(heart);
+                setTimeout(()=> heart.remove(), 800);
+            }, 200);
+        }
+
+        function endHold(e) {
+            if (state.hugDelivered) return;
+            
+            state.isHolding = false;
+            cancelAnimationFrame(state.animationId);
+            clearInterval(state.holdHeartInterval);
+            
+            hugBtn.classList.remove('neon-border');
+            holdProgress.style.width = '0%';
+            btnText.innerText = "HOLD FOR 5 SECONDS TO RECEIVE HUG";
+        }
+
+        function completeHug() {
+            state.isHolding = false;
+            state.hugDelivered = true;
+            cancelAnimationFrame(state.animationId);
+            clearInterval(state.holdHeartInterval);
+
+            // UI Updates
+            btnText.innerText = "TRANSFER COMPLETE";
+            holdProgress.style.width = '100%';
+            holdProgress.classList.add('animate-pulse');
+            
+            explodeHearts();
+            startAmbientHearts();
+
+            setTimeout(() => {
+                // Hide button, show analysis
+                interactionSection.style.opacity = '0';
+                setTimeout(() => {
+                    interactionSection.style.display = 'none';
+                    analysisSection.style.display = 'block';
+                    // Trigger reflow
+                    void analysisSection.offsetWidth; 
+                    analysisSection.style.opacity = '1';
+                    
+                    initCharts();
+                    generateReasons();
+                    
+                    // Smooth scroll to analysis
+                    analysisSection.scrollIntoView({ behavior: 'smooth' });
+                }, 1000);
+            }, 1500);
+        }
+
+        // --- Data Analysis Logic (Chart.js) ---
+        function initCharts() {
+            Chart.defaults.color = '#ffb3ff';
+            Chart.defaults.font.family = "'Courier New', monospace";
+            
+            // Chart 1: Stress vs Comfort
+            const ctx1 = document.getElementById('stressChart').getContext('2d');
+            new Chart(ctx1, {
+                type: 'line',
+                data: {
+                    labels: ['0s', '1s', '2s', '3s', '4s', '5s (Hug)', '+10s', '+20s'],
+                    datasets: [
+                        {
+                            label: 'Stress Levels',
+                            data: [95, 80, 60, 40, 20, 5, 2, 0],
+                            borderColor: '#ef4444', // Red
+                            backgroundColor: 'rgba(239, 68, 68, 0.1)',
+                            fill: true,
+                            tension: 0.4
+                        },
+                        {
+                            label: 'Comfort Index',
+                            data: [10, 20, 35, 55, 75, 100, 100, 100],
+                            borderColor: '#3b82f6', // Blue
+                            backgroundColor: 'rgba(59, 130, 246, 0.1)',
+                            fill: true,
+                            tension: 0.4
+                        }
+                    ]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: { position: 'top' },
+                        tooltip: { mode: 'index', intersect: false }
+                    },
+                    scales: {
+                        y: {
+                            beginAtZero: true,
+                            max: 100,
+                            grid: { color: 'rgba(255, 0, 255, 0.1)' }
+                        },
+                        x: {
+                            grid: { color: 'rgba(255, 0, 255, 0.1)' }
+                        }
+                    }
+                }
+            });
+
+            // Chart 2: Chemical Composition
+            const ctx2 = document.getElementById('chemicalChart').getContext('2d');
+            new Chart(ctx2, {
+                type: 'bar',
+                data: {
+                    labels: ['Dopamine', 'Oxytocin', 'Serotonin', 'Endorphins'],
+                    datasets: [{
+                        label: 'Concentration Increase (%)',
+                        data: [45, 120, 85, 60], // Oxytocin highest for hug
+                        backgroundColor: [
+                            'rgba(255, 206, 86, 0.6)', // Yellow
+                            'rgba(255, 99, 132, 0.8)', // Pink (Oxytocin)
+                            'rgba(75, 192, 192, 0.6)', // Teal
+                            'rgba(153, 102, 255, 0.6)' // Purple
+                        ],
+                        borderColor: [
+                            'rgba(255, 206, 86, 1)',
+                            'rgba(255, 99, 132, 1)',
+                            'rgba(75, 192, 192, 1)',
+                            'rgba(153, 102, 255, 1)'
+                        ],
+                        borderWidth: 1
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    scales: {
+                        y: {
+                            beginAtZero: true,
+                            grid: { color: 'rgba(255, 0, 255, 0.1)' }
+                        },
+                        x: {
+                            grid: { display: false }
+                        }
+                    }
+                }
+            });
+        }
+
+        // --- Content Generation ---
+        function generateReasons() {
+            const reasons = [
+                "Your resilience in difficult times.",
+                "The way you support those around you.",
+                "Your unique perspective on the world.",
+                "Because you simply deserve it."
+            ];
+            
+            const listContainer = document.getElementById('reasons-list');
+            listContainer.innerHTML = '';
+            
+            reasons.forEach((reason, index) => {
+                const div = document.createElement('div');
+                div.className = "flex items-center p-3 bg-gray-800 rounded border-l-4 border-pink-500 transform translate-x-4 opacity-0 transition-all duration-500";
+                div.style.transitionDelay = `${index * 200}ms`;
+                div.innerHTML = `
+                    <span class="text-xl mr-3">❤️</span>
+                    <span class="text-gray-200">${reason}</span>
+                `;
+                listContainer.appendChild(div);
+                
+                // Trigger animation
+                setTimeout(() => {
+                    div.classList.remove('translate-x-4', 'opacity-0');
+                }, 100);
+            });
+        }
+
+        // --- Initialization & Event Listeners ---
+        window.addEventListener('load', () => {
+            // Start Typewriter
+            setTimeout(() => {
+                typeWriter(messageText, 0, () => {
+                    state.typingComplete = true;
+                    // Reveal button
+                    interactionSection.style.opacity = '1';
+                });
+            }, 1000);
+        });
+
+        // Mouse Events
+        hugBtn.addEventListener('mousedown', startHold);
+        window.addEventListener('mouseup', endHold);
+
+        // Touch Events
+        hugBtn.addEventListener('touchstart', startHold);
+        window.addEventListener('touchend', endHold);
+
+        // Reset
+        resetBtn.addEventListener('click', () => {
+            location.reload();
+        });
+
+    </script>
+</body>
+</html>
